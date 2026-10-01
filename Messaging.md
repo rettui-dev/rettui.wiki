@@ -23,7 +23,9 @@ MeshChat, NomadNet and other LXMF clients).
 - **Stamps and ratchets:** if the recipient's announce asks for a stamp,
   rettui generates it (or uses a ticket they gave you). It also generates
   the propagation node's stamp, and encrypts to the recipient's ratchet
-  when one is known. To ask for stamps yourself, see
+  when one is known. Your own announces carry a ratchet too, so messages
+  to you have forward secrecy (see [Data and Storage](Data-and-Storage)).
+  To ask for stamps yourself, see
   [Blocking and spam](#blocking-and-spam).
 - **Propagation nodes:** the ones you hear are listed in the Network tab.
   Pick one with `p`. You can also [host one](Hosting-a-Node#propagation-node),
@@ -46,7 +48,13 @@ MeshChat, NomadNet and other LXMF clients).
   write to a peer you heard earlier even while they're away.
 - **Announces:** rettui announces your LXMF address when it starts (unless
   you turn that off), every `announce_interval_mins` (360 by default, 0 for
-  never), and whenever you press `A`.
+  never), and whenever you press `A`. An announce only reaches those
+  connected when it goes out, so when an interface comes online later (an
+  entry point that connects late, or one interface discovery connects
+  to), rettui announces again, as Sideband does. One that comes back
+  within half an hour of an announce going out on it doesn't bring
+  another: public gateways hold back destinations that announce too
+  often. With announcing at start and the interval both off, it doesn't.
 
 ## Picking a propagation node automatically
 
@@ -81,6 +89,14 @@ for you, as Sideband does when none is set:
   message (the same hash), so a copy that got through anyway isn't shown
   twice. It goes by the delivery mode chosen now. Its files must still be
   where they were.
+- **Sent again when they announce:** as in MeshChat, when someone
+  announces, your messages to them that failed go again on their own (by
+  how messages to them go), since the announce shows they can be reached.
+  Text ones only, as a file can be large; not a paper message that
+  couldn't be written (it would go over the network instead); and a
+  message isn't sent again so for ten minutes after the last time, however
+  often they announce. Turn it off with *Resend when they announce*
+  (Status, `resend_on_announce`).
 - **Delete a message:** it goes from rettui, with any files rettui saved
   for it (received files, and ones uploaded in the web UI). A file you sent
   from elsewhere on your computer stays where it is. It isn't deleted from
