@@ -14,11 +14,13 @@
 - [NomadNet Browsing](NomadNet-Browsing)
 - [Hosting a Node](Hosting-a-Node)
 - [Network](Network)
+- [RNode Radios](RNode-Radios)
 
 **Settings and data**
 - [Settings and Reticulum Config](Settings-and-Reticulum-Config)
 - [Data and Storage](Data-and-Storage)
 
 **More**
+- [Glossary](Glossary)
 - [Notes](Notes)
 - [Development](Development)

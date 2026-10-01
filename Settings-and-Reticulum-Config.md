@@ -3,7 +3,8 @@ of the Reticulum instance it uses. Where files are kept is in
 [Data and Storage](Data-and-Storage).
 
 - **Settings editor:** the Status tab (in both UIs) edits `settings.json`:
-  display name, announces, home page, propagation node, sync interval, how
+  display name, announces, home page, propagation node (or picking one
+  automatically), sync interval, how
   many messages to keep and how much disk they may use, cache time, node
   and propagation node hosting, editor line wrapping and the Reticulum
   config directory.
@@ -24,6 +25,25 @@ of the Reticulum instance it uses. Where files are kept is in
     rettui doesn't know are listed and kept as written.
   - **Interfaces:** add (pick a name and a type), rename, enable or disable,
     and delete them.
+  - **Interface discovery:** with *Discover interfaces* and *Auto-connect*
+    in `[reticulum]`, rettui finds entry points that others announce as
+    discoverable and connects to up to that many. It hears of them through
+    the connections you already have, so it needs one to start. rettui's
+    own Reticulum does this; a shared instance run by another program does
+    its own. Known limits, in rsReticulum for now: announces whose location
+    is left unset (Python's default) are skipped, so only entry points that
+    publish a location are found; publishing your own interfaces
+    (*Discoverable*) doesn't work yet, since those announces aren't sent;
+    and an interface marked *Bootstrap only* is dropped as soon as
+    Reticulum starts connecting to that many discovered entry points,
+    before any of them is up, and isn't brought back if they never come up
+    (on later starts, the entry points it found before drop it straight
+    away). The getting-started guide doesn't mark the entry points it adds
+    that way. With discovery on, the log says so each time rettui's
+    Reticulum starts, and warns about any interface marked *Bootstrap
+    only* (so does the Reticulum tab). Earlier versions of rettui couldn't
+    run discovery, so a config that turned it on before now connects to
+    the entry points it finds.
   - **As text:** edit the whole file, with a live check of whether Reticulum
     can load it.
   - **Safe edits:** changes are made in place, so comments and layout stay.

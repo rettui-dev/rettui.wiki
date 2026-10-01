@@ -56,6 +56,7 @@ it can edit your Reticulum configuration. It is built on:
 - [NomadNet Browsing](NomadNet-Browsing): pages, links, forms, images, the cache
 - [Hosting a Node](Hosting-a-Node): your own NomadNet node and its page editor
 - [Network](Network): announces heard, interfaces, traffic
+- [RNode Radios](RNode-Radios): flashing a LoRa radio and using it with rettui
 
 **Settings and data**
 
@@ -64,5 +65,6 @@ it can edit your Reticulum configuration. It is built on:
 
 **More**
 
+- [Glossary](Glossary): the words you'll meet, with where to read more
 - [Notes](Notes): things that may look odd, and why
 - [Development](Development): code layout, CI and releases
