@@ -29,9 +29,15 @@ MeshChat, NomadNet and other LXMF clients).
   [Blocking and spam](#blocking-and-spam).
 - **Propagation nodes:** the ones you hear are listed in the Network tab.
   Pick one with `p`. You can also [host one](Hosting-a-Node#propagation-node),
-  or let rettui pick one (below). rettui syncs every `sync_interval_mins` (30 by default)
-  or whenever you press `S`. A sync identifies you to the node, downloads your
-  messages, then tells the node to delete them.
+  or let rettui pick one (below). rettui syncs every `sync_interval_mins`
+  (120, two hours, by default; 0 for never; *Sync every* in Status)
+  or whenever you press `S`. Settings that still had the old default of
+  30 minutes move to two hours; an interval of your own stays. A sync identifies you to the node, downloads your
+  messages, then tells the node to delete them. It downloads them 512 KB
+  at a time, as many times as it takes, each lot cleared from the node as
+  it arrives, so a slow link isn't held for long by one transfer. A
+  message bigger than that (a node can be set to take them), within your
+  *Largest message* limit, comes in a transfer of its own.
 - **Attachments:**
   - The first image goes in the LXMF image field, which Sideband and MeshChat
     show inline. Other files are sent as file attachments.
@@ -47,18 +53,32 @@ MeshChat, NomadNet and other LXMF clients).
 - **Peers who are offline:** public keys from announces are kept, so you can
   write to a peer you heard earlier even while they're away.
 - **Announces:** rettui announces your LXMF address when it starts (unless
-  you turn that off), every `announce_interval_mins` (360 by default, 0 for
-  never), and whenever you press `A`. An announce only reaches those
+  you turn that off), on its own every so often, and whenever you press
+  `A`. *Announce on its own* (Status, `announce_schedule`) is:
+  - **random** (the default): at a random time between *Random: from* and
+    *Random: to* (`announce_random_min_mins` and `announce_random_max_mins`,
+    60 and 360 minutes), picked again after each announce, as Sideband
+    does, so announces don't fall in step with everyone else's;
+  - **fixed:** every *Fixed: every* minutes (`announce_interval_mins`, 360);
+  - **off:** only at start and when you announce.
+
+  All of them stay between one hour and six (more often, and public
+  gateways hold your announces back).
+  Settings from before this keep their choice: an interval of 0 is off,
+  and one of your own (other than 360, the old default) is fixed.
+  An announce only reaches those
   connected when it goes out, so when an interface comes online later (an
   entry point that connects late, or one interface discovery connects
   to), rettui announces again, as Sideband does. One that comes back
   within half an hour of an announce going out on it doesn't bring
   another: public gateways hold back destinations that announce too
-  often. With announcing at start and the interval both off, it doesn't.
+  often. With announcing at start and on its own both off, it doesn't.
 
 ## Picking a propagation node automatically
 
-*Pick propagation node automatically* (off unless you turn it on) picks one
+*Pick propagation node automatically* (ticked in the getting-started
+guide the first time it opens, with a warning under it; otherwise off
+unless you turn it on) picks one
 for you, as Sideband does when none is set:
 
 - **Which:** of the propagation nodes heard announcing in the last day that
