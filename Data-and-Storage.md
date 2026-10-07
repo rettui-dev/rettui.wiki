@@ -58,13 +58,22 @@ rettui keeps its data in `~/.local/share/rettui/`:
   needn't be backed up.
 - `cache/`: cached NomadNet pages and images
 - `rrc/`: RRC chat history, one file per hub
-- `rettui.log`: logging, set with `RETTUI_LOG=debug`
+- `rettui.log`: logging, as detailed as *Log level* says (Status, `log_level`: error, warn by default, info, debug or trace; it changes at once). `RETTUI_LOG=debug`, set when rettui starts, decides instead
 - `downloads/`: received attachments (one folder per sender) and NomadNet files
-- `uploads/`: files attached to messages sent from the web UI
+- `uploads/`: files attached to messages sent from the web UI, and the
+  smaller copies of pictures sent (see
+  [Messaging](Messaging))
+- `map-tiles/`: pictures for the web UI's [map](Messaging#locations-and-the-map),
+  kept a month (200 MB at most); deleting it is harmless
 - `node/`: your node's `pages/` and `files/`
 - `propagation/`: messages your [propagation node](Hosting-a-Node#propagation-node)
   keeps for others, one file each, encrypted for their recipients
 - `web_token`: the web UI's login secret (delete it to log every browser out)
+- `web-tls/`: rettui's own HTTPS certificates, with `--https` (see
+  [Web UI](Web-UI)): its certificate authority (`ca.pem`, and its key
+  `ca.key`) and the certificate it signed for this computer (`cert.pem`,
+  `cert.key`). Delete the folder for a new authority, which devices then
+  install again.
 - `web_push_key`: the web UI's key for background notifications (Web Push),
   and `web_push.json`: the browsers that turned them on. Deleting the key
   makes browsers subscribe again the next time they open rettui.
@@ -76,6 +85,14 @@ rettui keeps its data in `~/.local/share/rettui/`:
   `archive/` rather than being deleted, so the store rettui loads and saves
   stays small. `0` keeps every message in the store. The first launch after
   upgrading archives what's over it, and says so in the log.
+- **Reading the archive:** a conversation's archived messages open from
+  the conversation, only to read (they can't be replied to or deleted one
+  by one). In the TUI, press `H` in Messages: they open over the tab, the
+  newest at the bottom; `↑↓`, `PgUp`/`PgDn` and the mouse wheel scroll, and
+  `Home` goes to the oldest. In the web UI, scroll to the top of the
+  conversation and press **Show N archived messages**: they go in above,
+  with their files and pictures. [Searching](Messaging#searching) looks
+  through the messages kept, not the archive.
 - **Message storage** (`message_storage_mb`, no limit by default): the most
   disk, in megabytes, that the store and the archive may use together.
   Past it, the oldest months of the archive are deleted, oldest first. If

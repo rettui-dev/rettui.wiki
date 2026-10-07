@@ -24,6 +24,12 @@ shows your identity, your interfaces and the log.
 - **Finding:** filter by kind (`f`), or search by name or address (`/`),
   with the matches highlighted. Addresses can be pasted in any common form
   (`<hash>`, `lxmf@hash`, `hash:/page/index.mu`).
+- **Sorting and interfaces:** the list is last heard first; `s` in the TUI
+  (or the order menu in the web UI) sorts it by name or nearest first
+  instead. Each row says which interface its path goes through, when one's
+  known (from the path table, read every half minute), and `i` (or the
+  interface menu) keeps the list to those through one interface: what's
+  heard over the LoRa radio, say, rather than the internet.
 - **Acting on a row:** message a peer, browse a node, or use a propagation
   node for sync, and copy any address.
 - **Paths:** to reach a destination, rettui needs a path to it: which
@@ -84,6 +90,16 @@ shows your identity, your interfaces and the log.
   no I2P router running, no IPv6 for the Auto interface (common in Docker
   containers), and an interface that has stopped retrying.
   The command-line commands print the same lines.
+- **Interfaces:** the Status tab lists each one, online (●) or not (○),
+  with what it has received (↓) and sent (↑), and what rnstatus shows of
+  it: its rate (for a radio, the air rate), MTU, mode if not *full*,
+  clients (for a server), and announces queued or held back and packets
+  dropped, when there are any.
+- **Signal:** a [ping](Messaging#contacts) says how well the answer was
+  heard (RSSI, SNR and link quality, as rnprobe does) when it came in over
+  a radio that reports it, such as an RNode. Received messages don't show
+  it: the Reticulum library rettui uses doesn't pass those readings on for
+  them.
 - **Traffic:** the corner of the sidebar, under the interface count, shows how
   fast data is coming in (↓) and going out (↑) over all interfaces, updated
   every few seconds. In the web UI, hovering over it shows the totals.

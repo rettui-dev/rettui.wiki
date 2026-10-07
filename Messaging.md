@@ -4,9 +4,17 @@ MeshChat, NomadNet and other LXMF clients).
 - **Conversations:** a conversation per peer, with unread counts in the
   list and the sidebar. Start one by address (`n`), from the Network tab, or
   from an `lxmf@` link on a page.
+- **Pinning:** a pinned conversation stays at the top of the list, newest
+  pinned first. `*` pins or unpins the open one in the TUI; in the web UI,
+  it's the 📌 button above the conversation.
+- **Marking all read:** `R` in the TUI's Messages tab, or **✓ All read**
+  above the web UI's conversations (shown while anything is unread).
 - **Drafts:** what you write (and attach) stays with its conversation.
   Opening another one doesn't carry it over, and coming back brings it back.
   A message that fails to send goes back to the conversation it was for.
+  In the web UI, drafts also outlive reloading the page (which phones do to
+  pages left in the background) and restarting rettui: their text, and
+  what they reply to, are kept in that browser. Files attached aren't.
 - **Message states:** your messages show *sending…*, ✓ (delivered), *✓ via
   propagation node*, or *failed* with the reason.
 - **Delivery modes:**
@@ -41,6 +49,26 @@ MeshChat, NomadNet and other LXMF clients).
 - **Attachments:**
   - The first image goes in the LXMF image field, which Sideband and MeshChat
     show inline. Other files are sent as file attachments.
+  - Pictures are made smaller before they're sent, as Sideband and MeshChat
+    do. A photo straight from a phone is megabytes, which takes minutes over
+    a radio link, if it gets there at all: propagation nodes usually take
+    256 KB at most. *Send pictures at* (Status, `picture_size`) picks how
+    small:
+    - **small:** at most 480 pixels on the longest side, about 20–40 KB. For
+      LoRa.
+    - **medium** (the default): 1024 pixels, about 100–200 KB.
+    - **large:** 2048 pixels, often over 500 KB, too big for most
+      propagation nodes.
+    - **original:** as they are.
+
+    A picture is turned the way its camera noted and sent as a JPEG (a PNG
+    if it's partly see-through). That leaves out its metadata, such as where
+    a photo was taken. GIFs go as they are, since they may move, and so does
+    a picture that wouldn't get smaller. The picture on your computer isn't
+    changed: the smaller copy is saved in `uploads/` (see
+    [Data and Storage](Data-and-Storage)), and goes when the message is
+    deleted. While you write, a picture to be shrunk shows *(smaller)* in
+    the TUI, and *sent smaller* in the web UI.
   - Received attachments are saved automatically, and images get an inline
     preview. `o` opens the newest attachment with your desktop's default app.
   - Many clients refuse direct transfers over about 1 MB, and rettui warns
@@ -103,6 +131,25 @@ for you, as Sideband does when none is set:
   who your propagated messages are for and when you collect yours, and it
   could lose them. Where you can, pick a node you trust instead.
 
+## Searching
+
+Find messages by what they say: every word typed must be found, in any
+order, in a message's text, title, attachments' names or what rettui noted
+of it. It looks through the messages each conversation keeps; older ones
+moved to the archive open from their conversation (see
+[Data and Storage](Data-and-Storage#message-history)). Results are newest first (the newest 200 at most), each with who
+it's with, when, and the part that matched.
+
+- **In the TUI:** `/` in the Messages tab opens the search over all
+  conversations. `Tab` keeps it to the open conversation (or goes back to
+  all), `↑↓` pick a result, and `Enter` opens its conversation scrolled to
+  the message, picked. `Esc` closes it; a click on a result opens it.
+- **In the web UI:** type in **Search messages** above the conversations
+  (or press `/`). **In <name>** keeps it to the open conversation, and a
+  click on a result opens it there, loading the older messages first if
+  it's further back. `Esc` (or emptying the box) shows the conversations
+  again.
+
 ## Message actions
 
 - **Retry:** a message of yours that failed can be sent again, as the same
@@ -117,6 +164,17 @@ for you, as Sideband does when none is set:
   message isn't sent again so for ten minutes after the last time, however
   often they announce. Turn it off with *Resend when they announce*
   (Status, `resend_on_announce`).
+- **Forward a message:** its text and its files go to another conversation
+  (or to an address typed in full) as a new message of yours, by how
+  messages to them go. The files are copied, so deleting either message
+  leaves the other's. In the TUI, pick it and press `f`, then type part of
+  a name or address and press `Enter`; in the web UI, it's *Forward…* in
+  the **⋯** beside it.
+- **Export a conversation:** all of it, archived messages too, as a text
+  file: who wrote what and when, with the names of files, locations and
+  reactions. `E` in the TUI's Messages tab writes it to `exports/` in the
+  downloads folder (and says where); **Export as text** in the web UI's
+  **Contact** dialog downloads it.
 - **Delete a message:** it goes from rettui, with any files rettui saved
   for it (received files, and ones uploaded in the web UI). A file you sent
   from elsewhere on your computer stays where it is. It isn't deleted from
@@ -147,7 +205,9 @@ everywhere else), and notes for you alone.
 - **In the web UI:** the **Contact** button above the conversation.
 - **Ping:** rettui finds a path to them and times setting up a Link to
   their LXMF address (closed straight away; nothing is sent over it), then
-  shows how long it took and how many hops away they are. Any LXMF client
+  shows how long it took and how many hops away they are, and how well
+  their answer was heard (RSSI, SNR, link quality) when it came in over a
+  radio that reports it, such as an RNode. Any LXMF client
   answers, while it's running. The card keeps the last answer; `rettui
   ping <address>` does it from the command line.
 - **Sharing your address:** `c` in the Status tab (TUI), or **QR code** next
@@ -155,6 +215,18 @@ everywhere else), and notes for you alone.
   your address and public key, the way Columba shares contacts. Someone who
   scans it can write to you before hearing your announce. `rettui address
   --link` prints the link.
+- **Icons:** Sideband, Columba and MeshChat let people pick an icon (a
+  [Material Design Icon](https://pictogrammers.com/library/mdi/) in a colour
+  on a colour), which comes with their messages. rettui keeps the newest
+  one each person sent. The web UI shows it beside their name in the
+  conversation list and above the conversation; once anyone has one, the
+  rest get their first letter. The TUI's contact card names it, in its
+  colours.
+  - **Your own:** *Icon* in the settings (Status), with *Icon colour* and
+    *Icon background*. Type part of a name in the web UI and pick from the
+    icons that match; in the TUI, type the name. Once set, it goes with
+    every message you send (not paper ones), as Sideband sends its own, and
+    shows beside your name in the web UI. Empty, the default, sends none.
 - **Adding someone from theirs:** paste their `lxma://` link where you'd type
   an address (`n` in the TUI, **+ New** in the web UI), or read its QR code
   like a [paper message](#paper-messages) (a picture of it, or the camera in
@@ -173,9 +245,19 @@ everywhere else), and notes for you alone.
     The question goes away.
   - **Block** them (below).
 
-  Turn on *Ignore unknown senders* (Status, `ignore_unknown_senders`) to
-  drop their messages altogether, as Sideband can. Anyone you've written
-  to, trusted, or left as is still gets through.
+  *Unknown senders* (Status, `unknown_senders`) decides what becomes of
+  their messages:
+  - **show** (the default): as above, like anyone's, marked `?`.
+  - **requests:** kept aside as *message requests*, as Signal does: listed
+    last, under **Message requests** in the web UI and marked *request* in
+    the TUI, with no notifications and not counted as unread. Trusting
+    them, leaving them as they are, or replying makes it a conversation
+    like any other; blocking them, or deleting it (the web UI's request
+    has **Delete** beside **Block**), gets rid of it.
+  - **ignore:** dropped altogether, as Sideband can. A settings file that
+    had *Ignore unknown senders* on reads as this.
+
+  Anyone you've written to, trusted, or left as is always gets through.
 - **Blocking** someone drops their messages, deletes the conversation with
   them, and blocks their identity in Reticulum (its blackhole list), so
   their announces and traffic are dropped too, as NomadNet does. If rettui
@@ -219,12 +301,22 @@ rettui shows what each one is, rather than an empty message:
   messages gets a notification; it isn't counted as unread.
 - **Locations** (Sideband and Columba telemetry, field `0x02`) show as a
   line with the coordinates. Click it (or open it, below) to see it on
-  OpenStreetMap. Location updates don't notify you or count as unread, and
-  a newer one replaces the one before it while nothing else was said in
-  between, so a shared location doesn't fill the conversation.
+  OpenStreetMap, or on [the map](#locations-and-the-map). Location updates
+  don't notify you or count as unread, and a newer one replaces the one
+  before it while nothing else was said in between, so a shared location
+  doesn't fill the conversation.
 - **Commands** (Sideband's, field `0x09`), such as asking for your location
-  or a ping, are shown in words. rettui doesn't run or answer them, and
-  they don't notify you either.
+  or a ping, are shown in words, and don't notify you.
+  - *Answer commands* (Status, `answer_commands`) answers pings, echoes and
+    signal report requests as Sideband does: "Ping reply", "Echo reply:"
+    and the text, and, for a signal report, "No reception info available"
+    (rettui isn't told how well a message was heard). It's off by default;
+    *trusted* answers only contacts you trust, *contacts* any contact. The
+    answers go as messages, shown in the conversation, at most once a
+    minute to each sender; the command's line says whether, or why not.
+  - Requests for your location are answered only if *Location requests*
+    says so (see [below](#locations-and-the-map)). Plugin commands aren't
+    run.
 - **Voice messages** (field `0x07`) are saved with the attachments, and
   play in the web UI and in most players (`o` in the TUI opens them):
   - Opus recordings are saved as `.ogg` files, as they came.
@@ -233,8 +325,76 @@ rettui shows what each one is, rather than an empty message:
     files (8 kHz mono). The 3200, 2400, 1600, 1400, 1300 and 1200 modes are
     decoded, up to ten minutes; 700C, 450 and 450PWB aren't yet, so those
     are saved as they came (`.codec2`) and marked as not playable.
+  - **Recording one** (web UI): the 🎤 button beside **Attach** records
+    from the microphone; press it again (⏹ shows how long so far) to stop,
+    listen to it, then **Send** it, with text if you like. It goes as
+    Codec2 at 3200 bit/s (about 400 bytes a second, so a minute is 24 KB:
+    light enough for LoRa), which Sideband, MeshChat and Columba play; you
+    hear what they will. Up to five minutes. Browsers only let a secure
+    page use the microphone: open the web UI at `localhost`, or over
+    [HTTPS](Web-UI). The TUI can't record, but sends audio files as
+    attachments.
+  - **Voice calls** (Sideband's, over LXST) aren't something rettui can
+    make or answer. LXST, the library they use, is published under
+    CC BY-NC-ND 4.0, which doesn't allow adaptations of it to be shared,
+    and there's no separate description of its protocol to build one
+    from. Voice messages work with the same clients.
 - A message with nothing rettui can show says so, naming the fields it
   carried, without a notification.
+
+## Locations and the map
+
+You can share a location as Sideband does (LXMF's telemetry field, with
+the time, latitude, longitude and, if known, height and accuracy), so
+Sideband and Columba show it on their maps:
+
+- **In the TUI:** `L` in a conversation asks for a location (latitude,
+  longitude, such as `51.5074, -0.1278`, or a `geo:` link), filled in with
+  this station's *Location* (Status, `location`) if it's set; `Enter`
+  shares it.
+- **In the web UI:** the 📍 button beside the microphone (or `L`) offers
+  where the device is (the browser asks you first; browsers only say on a
+  secure page, so open the web UI at `localhost` or over [HTTPS](Web-UI)),
+  this station's *Location*, or one typed.
+
+A location goes as its own message, the way the conversation's messages go
+(not on paper: a paper message carries text only), and shows in the
+conversation like anyone's. It's sent once: rettui doesn't keep sending
+where you are.
+
+*Location requests* (Status, `location_requests`) answers Sideband's
+requests for your location with this station's *Location*: *off* (the
+default), *trusted* (only contacts you trust) or *contacts* (any contact).
+As with *Answer commands*, the answer is a message in the conversation, at
+most one a minute to each sender, and the request's line says whether it
+was answered, or why not. With no *Location* set, nothing is sent.
+
+The **map** shows everyone's newest location, the newest first, and this
+station's if it's set. Someone who said they'd stopped sharing (as Columba
+does) isn't on it, nor is anyone blocked.
+
+- **In the TUI:** `M` in Messages opens it, on the open conversation's
+  place if they shared one. It draws the coastlines when it's zoomed out
+  far enough to show them, with each place on it, and lists them with how
+  long ago and how far from this station. `↑↓` pick a place, `+`/`-` (or
+  the mouse wheel) zoom in on it and out, `0` shows them all again,
+  `Enter` opens the conversation, `o` opens the place on OpenStreetMap,
+  `Esc` closes it.
+- **In the web UI:** 🗺 beside **+ New** (or `M`), or **Map** beside a
+  location in a conversation. Drag it, zoom with the wheel, a double click,
+  two fingers or `+`/`−`, and `⤢` shows them all. A click on a place or in
+  the list shows it; the list also opens the conversation, or the place on
+  OpenStreetMap. How far each may be off shows as a circle around it.
+
+The web map's pictures (tiles) come from *Map tiles* (Status, `map_tiles`):
+OpenStreetMap's by default, or any other address with `{z}`, `{x}` and
+`{y}` in it. rettui fetches them itself, so a phone with no internet of its
+own still gets them as long as the computer running rettui has it, and the
+page loads nothing from elsewhere. They're kept a month in `map-tiles/`
+(up to 200 MB, the oldest going first), so places looked at before still
+show without the internet. The tile server learns which parts of the map
+are looked at, as with any online map; with *Map tiles* empty, nothing is
+fetched, and the places are drawn on a plain grid.
 
 To react, pick a message and choose an emoji:
 

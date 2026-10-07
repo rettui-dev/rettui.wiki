@@ -10,6 +10,13 @@ rettui web UI: http://127.0.0.1:8740/?token=…
   across restarts. Keep it private. Anyone with the link can read and send your
   messages as you. The login page also takes the token (the part after
   `token=`) pasted in.
+- **Signing the others out:** if the link got around, or a phone with it
+  was lost, **Sign out the others** (Status, *Browsers*) makes a new token.
+  Every other browser, and scripts using the old token, must log in again
+  with the new link, printed where rettui runs (and saved in `web_token`).
+  Their live updates and push notifications stop at once; the browser that
+  asked stays signed in. Deleting `web_token` while rettui is stopped does
+  the same at the next start.
 - **Installing:** phones and desktop browsers can install the web UI as an
   app of its own (on an iPhone, Share → Add to Home Screen), which opens full
   screen. An iPhone's Home Screen app keeps its own login: paste the token
@@ -30,7 +37,52 @@ rettui web UI: http://127.0.0.1:8740/?token=…
 
 - **Address:** it listens on 127.0.0.1 by default. Pass an address such as
   `--web 0.0.0.0:8740` to reach it from other devices, and prefer a VPN or SSH
-  tunnel over exposing it. It uses plain HTTP.
+  tunnel over exposing it. It uses plain HTTP unless started with `--https`.
+- **HTTPS:** browsers keep some things for secure pages: notifications,
+  background notifications, installing the app, and the camera and
+  microphone. A phone on the same network reaching rettui at
+  `http://192.168.…` gets none of them. Either put a proxy that serves HTTPS
+  in front of rettui (below), or start it with HTTPS of its own (it stays
+  plain HTTP otherwise):
+  - **`--https`:** with rettui's own certificate. rettui makes a small
+    certificate authority of its own (once, kept in `web-tls/` in the data
+    directory) and a certificate it signs for this computer's names and
+    addresses (made again when they change, and each year). It prints
+    them, the link, and the authority's fingerprint. Browsers warn about the
+    page until the device trusts that authority: download it from
+    `/rettui-ca.crt` (or **Download** beside *Certificate* under Status) and
+    install it:
+    - **Android:** Settings → Security → Encryption & credentials → Install
+      a certificate → CA certificate.
+    - **iPhone:** open the download, install the profile under Settings,
+      then turn it on under General → About → Certificate Trust Settings.
+    - **A computer:** in the browser's or the system's certificate settings.
+
+    A device that installs it trusts certificates rettui signs, for any
+    address, so only install it on your own devices, and keep `web-tls/`
+    private like the rest of the data directory.
+  - **`--tls-cert FILE --tls-key FILE`:** with a certificate you have, in
+    PEM files (the certificate with its chain, and its key), such as one
+    from `tailscale cert`, mkcert or Let's Encrypt.
+
+  Either way, a plain `http://` request to the port is sent on to its
+  `https://` address, and the login cookie is only sent over HTTPS.
+- **Behind a reverse proxy:** it works behind one with nothing to set,
+  at a site's root or under a path such as `https://example.com/rettui/`
+  (all its addresses are relative). Keep rettui on 127.0.0.1, and open the
+  proxy's address with the same `?token=…`. Through a proxy that serves
+  HTTPS, a phone gets what browsers keep for secure pages: notifications,
+  background notifications, installing the app, and the camera and
+  microphone. For example:
+  - **Caddy:** `reverse_proxy 127.0.0.1:8740`, or under a path,
+    `handle_path /rettui/* { reverse_proxy 127.0.0.1:8740 }`.
+  - **nginx:** `location /rettui/ { proxy_pass http://127.0.0.1:8740/; }`.
+    The live connection isn't buffered (rettui asks nginx not to). nginx
+    refuses uploads over 1 MB unless `client_max_body_size` is raised (to
+    `64m`, rettui's own limit); the web UI says so when it happens.
+  - **Tailscale:** `tailscale serve --bg 8740` serves it at your machine's
+    `https://…ts.net` address, with a certificate browsers trust, to your
+    tailnet only.
 - **From a phone:** listening beyond 127.0.0.1, rettui also prints the
   login link at this computer's network address, and its QR code (in a
   terminal wide enough), so a phone on the same network can scan it
@@ -57,9 +109,19 @@ rettui web UI: http://127.0.0.1:8740/?token=…
   - **For scripts:** `?last=N` on `/api/conversations/<address>` and on
     `/api/channels/<hub>/room` asks for just the newest N, and `total` or
     `total_lines` says how many there are in all.
-- **Keys:** `1`–`7` switch sections, `/` searches the Network list (or, in
-  the Browser, its nodes and saved pages), and `Esc` leaves a text box. In the message box and the channel input, `Ctrl-E`
-  opens the [emoji](Messaging#emoji) picker (not on a Mac or an iPhone).
+- **Theme:** dark (rettui's own), light, or as the device is set (and
+  following it when it changes): *Theme* in the Status page. Each browser
+  keeps its own. Times and dates follow the *Clock* and *Dates* settings.
+- **Keys:** `?` lists them all. `1`–`7` switch sections, `/` searches the
+  Network list (in Messages, [the messages](Messaging#searching); in the
+  Browser, its nodes and saved pages), and `Esc` leaves a text box. In
+  Messages, `j`/`k` move to the next or previous conversation, `i` puts you
+  in the message box, `r` replies to their newest message, `n` starts a new
+  conversation, `*` pins one, `L` shares a location and `M` opens
+  [the map](Messaging#locations-and-the-map). In the Browser, `f` finds in the page, `b`
+  goes back and `g` to an address. In the message box and the channel
+  input, `Ctrl-E` opens the [emoji](Messaging#emoji) picker (not on a Mac
+  or an iPhone). Keys typed into a box go there, not to these.
 - **Phones:** on a phone (or any window up to 760px wide, and phones held
   sideways) the web UI changes layout. Larger screens keep the side-by-side
   layout:
