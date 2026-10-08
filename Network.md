@@ -32,6 +32,20 @@ shows your identity, your interfaces and the log.
   heard over the LoRa radio, say, rather than the internet.
 - **Acting on a row:** message a peer, browse a node, or use a propagation
   node for sync, and copy any address.
+- **Announces as they're heard:** `a` (or **Announces** in the web UI)
+  shows every announce in place of the list, as it arrives, of every kind:
+  LXMF peers, NomadNet and propagation nodes, RRC hubs, LXST calls, and
+  whatever else announces on the network (tagged OTHER, with a name when
+  its announce carries one as text). The list keeps one row per peer or
+  node; this shows each announce, with when it was heard, so it's where to
+  see who's announcing how often, or what's on a new interface. It follows
+  the newest; moving up holds it where you are (`End`, or scrolling to the
+  bottom in the web UI, follows again). Filter by kind (`f`), search
+  (`/`) and keep to an interface (`i`) as in the list; `Enter` opens what
+  rettui can, and `P`, `T` and `y` find a path, probe and copy. rettui
+  keeps the newest 1000 heard since it started. A burst of announces on
+  an interface that just came up is held back by Reticulum (as it is for
+  every program on it), so some may show up later, or not at all.
 - **Paths:** to reach a destination, rettui needs a path to it: which
   interface it goes out on, and through which transport node. Announces
   bring paths; for one not heard yet, rettui asks for a path, up to three
@@ -97,9 +111,21 @@ shows your identity, your interfaces and the log.
   dropped, when there are any.
 - **Signal:** a [ping](Messaging#contacts) says how well the answer was
   heard (RSSI, SNR and link quality, as rnprobe does) when it came in over
-  a radio that reports it, such as an RNode. Received messages don't show
-  it: the Reticulum library rettui uses doesn't pass those readings on for
-  them.
+  a radio that reports it, such as an RNode. So does a message that came
+  in one packet straight from the sender (sent *opportunistically*, as
+  Sideband and others send short messages to someone they have no Link
+  to): 📶 beside it says how it was heard, as Sideband shows it, and it's
+  kept with the message. A message sent over a Link (most direct
+  messages, and any too big for one packet) doesn't show it: the
+  Reticulum library rettui uses doesn't say how a Link's packets were
+  heard. Nor does one from a propagation node, which wasn't heard from
+  the sender.
 - **Traffic:** the corner of the sidebar, under the interface count, shows how
   fast data is coming in (↓) and going out (↑) over all interfaces, updated
   every few seconds. In the web UI, hovering over it shows the totals.
+  Under each interface in the Status tab, a graph shows its own traffic
+  over the last ten minutes (a reading every five seconds), in (↓) and
+  out (↑) against its busiest moment, with how fast it's moving now: bars
+  in the terminal UI, lines in the web UI (in cyan, out magenta). An
+  interface that's been quiet throughout has none. The graphs start when
+  rettui does.
