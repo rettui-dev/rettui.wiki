@@ -150,6 +150,28 @@ it's with, when, and the part that matched.
   it's further back. `Esc` (or emptying the box) shows the conversations
   again.
 
+## Links in messages
+
+NomadNet pages and files, LXMF addresses and RRC hubs written in a message
+are links, in both UIs and in RRC rooms too:
+
+- **Pages and files:** `<node>:/page/index.mu` or `<node>:/file/name`
+  (also after `nomadnetwork://`) open in the Browser.
+- **Addresses:** `lxmf@<address>` or `lxmf://<address>` open the
+  conversation with them; an `lxma://` link (an address with its public
+  key, as rettui and Columba share contacts) adds them too, so you can write
+  before they announce.
+- **Hubs:** `rrc://<hub>`, `rrc://<hub>/room` or `rrc@<hub>` open the hub
+  in Channels (and join the room); a hub you haven't added asks first, as
+  connecting tells it who you are.
+
+A bare hash isn't a link (it could be any destination), and punctuation
+after a link (a full stop, a closing bracket) isn't part of it.
+
+**Copying text:** in the terminal UI, drag across a conversation (or a room)
+to select text; it's copied when you let go. `y` on a picked message copies
+all of it. In the web UI, select text as on any page.
+
 ## Message actions
 
 - **Retry:** a message of yours that failed can be sent again, as the same
@@ -213,8 +235,9 @@ everywhere else), and notes for you alone.
 - **Sharing your address:** `c` in the Status tab (TUI), or **QR code** next
   to your address (web UI), shows it as a QR code: an `lxma://` link with
   your address and public key, the way Columba shares contacts. Someone who
-  scans it can write to you before hearing your announce. `rettui address
-  --link` prints the link.
+  scans it can write to you before hearing your announce. **Copy** next to
+  your address in the web UI's Status, or `y` in the TUI's, copies the
+  same link; `rettui address --link` prints it.
 - **Icons:** Sideband, Columba and MeshChat let people pick an icon (a
   [Material Design Icon](https://pictogrammers.com/library/mdi/) in a colour
   on a colour), which comes with their messages. rettui keeps the newest
@@ -232,6 +255,12 @@ everywhere else), and notes for you alone.
   like a [paper message](#paper-messages) (a picture of it, or the camera in
   the web UI). rettui checks the key belongs to the address, keeps it, and
   opens the conversation.
+- **Passing someone's address on:** *Copy address* (`y` on the contact
+  card or in the conversation, the button above it in the web UI, and
+  *Copy LXMF address* on an RRC user) copies an `lxma://` link with their
+  public key once rettui has heard their announce, so whoever you give it
+  to can write to them straight away. Before that it copies the address
+  alone, and says so.
 
 ## Blocking and spam
 
