@@ -1,6 +1,7 @@
-rettui can host three kinds of node: a NomadNet node (pages and files) and
+rettui can host four kinds of node: a NomadNet node (pages and files) and
 an LXMF propagation node (messages kept for people who are offline), with
-your identity, and an RRC hub (chat rooms), with one of its own.
+your identity, an RRC hub (chat rooms), with one of its own, and an rngit
+node (git repositories, read over Reticulum), with another of its own.
 
 ## NomadNet node
 
@@ -8,6 +9,19 @@ rettui hosts a NomadNet node using rsNomad's node. Pages are Micron
 files in `node/pages/` (and downloads in `node/files/`) in the data directory,
 or the folder set in `node_dir`.
 
+- **Forks and mirrors:** someone who may make repositories in a group (`c`) can
+  have the node fork or mirror a repository, and `sync` brings one up to date.
+  The source can be an `rns://` repository on another rngit node or an
+  `https://` one (GitHub, say), fetched by rettui itself; `http://` and `ssh`
+  are refused, because the node runs no programs. An `https://` source can't
+  carry a login or point at an address on your own network, redirects aren't
+  followed, and a fetch stops when it takes too long or comes to more than
+  *rngit repository limit*. The node fetches with its own identity, so give `c`
+  only to people you trust to have it read what it may read. Mirrors are
+  followed again once a day; a fork only when someone syncs it. The maker
+  becomes the repository's administrator. A node can't fork or mirror from itself.
+  A sync keeps branches and tags the source has dropped, as rngit does; switch on
+  *rngit mirrors drop what sources drop* (`git_host_prune`) to have it remove them.
 - **Switching it on:** press `h` in the Node tab, use **Start hosting** in
   the web UI, or set "Host a node" in the settings. The node uses your
   identity, so its address stays the same. Its name defaults to your display
@@ -242,3 +256,72 @@ and the other RRC clients can join it as they join rrcd.
   operators of your choosing, the hub's bans) is yours to change there,
   then `/reload`. [Backups](Data-and-Storage#backups) keep the folder, and
   the hub's identity with yours.
+
+## rngit repositories
+
+rettui can serve git repositories to [rngit](https://github.com/zevaryx/rngit-rs)
+clients, so people clone them over Reticulum with `git clone rns://<address>/<group>/<name>.git`
+(the stock `rngit` helper, `git-remote-rns` and rettui's [Repos tab](Repos) all
+work), and push to it. Cloning, fetching, pushing, creating repositories and
+deleting branches and tags work, and so do releases, work documents,
+changing who may do what, and forks, mirrors and sync.
+
+- **Switching it on:** set "Host rngit repositories" in Settings › Hosting
+  (`git_host_enabled`). It announces itself (`git.repositories`) a few seconds
+  after it starts, then every six hours. Status shows its address, as
+  `rns://<address>`, and how many requests it has answered and refused.
+- **Its repositories:** a folder with a folder for each group and
+  `name.git` repositories in each (`git-host/` in the data directory, or the
+  folder in "rngit repositories folder", `git_host_dir`, which only the
+  terminal UI can set). Make them with `git init --bare` or `git clone --bare`.
+  [Backups](Data-and-Storage#backups) keep the node's identity, not the
+  repositories.
+- **Its own identity:** like the hub, the node has an identity of its own
+  (`git-host-identity` in the data directory), made the first time it starts,
+  so its address stays the same. Back it up with yours.
+- **Who may read:** nobody does until you say so. Put a `.allowed` file beside
+  a repository (`demo.git.allowed`), or a `group.allowed` in a group's folder,
+  with rules like `r:all` (anyone), `r:<32 hex identity>` (one person) or
+  `adm:<32 hex>`, one on each line or separated by commas. "rngit access"
+  (`git_host_access`, terminal only) gives the same rules to every repository.
+  A repository someone may not read looks like one that isn't there. A line
+  that isn't a rule is skipped, so a typo can only take access away.
+  `r` reads, `w` pushes and deletes branches and tags, `rw` both, and `c` in a
+  group's rules (a `group.allowed`, or "rngit access") lets someone make
+  repositories there, if they identify themselves; the group's folder has to
+  exist already. Whoever makes a repository is its admin (`adm:` in its
+  `.allowed`). `adm` includes everything. Anyone
+  who doesn't identify themselves is `d7db22f63b453c23bb0688dde565b7c1`, as in
+  rngit.
+- **Releases:** a release of a repository is a tag with files and notes.
+  Anyone who may read can list, read and download them (if they identify
+  themselves, as rngit asks), and `rel` in the rules (`rel:all`, or
+  `rel:<32 hex>`, or `adm`) lets someone publish, make latest and delete
+  them. The tag has to be pushed first. They are kept beside the repository, in
+  `demo.git.releases/<tag>/`, as stock rngit keeps them, with their notes, the
+  files, each file's `.rsg` signature and the signed `manifest.rsm` the
+  publisher made; the node keeps those and checks nothing, readers verify them.
+  A tag is named with letters, digits and `._-+`, a file by a plain name.
+  A file may be 64 MB and a release 256 MB, and all of a repository's releases
+  count towards its size limit. A release can only be added to while it is
+  being published.
+- **Limits:** a clone's bundle or a push is held in memory and handled in one
+  piece, up to *rngit push limit* (256 MB), and building or unpacking one
+  stops after two minutes. A repository may come to *rngit repository limit*
+  (1 GB) on disk, and a push that would go over is refused. A pushed pack is
+  read before it is kept: it may hold 2 million objects, none over 128 MB
+  once unpacked (a small delta that would grow into a huge file counts as the
+  huge file), and 2 GB together. A group holds 1,000 repositories. Only
+  branches and tags can be pushed; a branch moves forward unless the push is
+  forced, and a tag stays where it is. A request over 1 MB is
+  refused. Recent bundles are kept for ten minutes (64 MB in all), so the next
+  clone of the same thing is quick; a branch that moves is a new bundle.
+  rettui serves one request at a time, so a big clone makes the next client
+  wait.
+- **Security:** the web UI can switch it on and off, and name it, but can't pick
+  the folder or who may read. Nothing in a repository is run: hooks are never
+  called. Names that aren't plain folder names (`..`, a leading dot, a path)
+  are refused.
+
+`rngit serve DIR [RULES]` of the `rngit` command serves a folder the same way
+without rettui.
