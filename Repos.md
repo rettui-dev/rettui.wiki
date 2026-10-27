@@ -6,8 +6,8 @@ comments. It talks to the node the way the `rngit` command does, so
 repositories, releases and documents made with one show in the other.
 
 rettui can keep a [copy of a repository on this computer](#a-copy-on-this-computer).
-Committing and pushing aren't in rettui: use `git` with rngit's
-`git-remote-rns` helper for that.
+A copy can be [sent to another repository](#sending-a-copy-to-another-repository).
+Committing isn't in rettui: use `git` with rngit's `git-remote-rns` helper for that.
 
 ## Adding a repository
 
@@ -19,11 +19,16 @@ end is optional).
   `rns://` can be left out.
 - An `rns://` link in a message, a channel or a NomadNet page opens the
   repository in the Repos tab, as does typing it into the Browser's
-  address bar (`g`).
+  address bar (`g`). In the terminal it then asks whether to copy the
+  repository to this computer (type `y`; it asks only if there is no copy yet).
+  In the web UI, a link in a message or channel has a **⇩ copy** link beside
+  it, which asks before it copies.
 - rngit nodes that announce are listed under the repositories you keep, as
   **⌂ node** and its address, nearest first (in the web UI, under
   *rngit nodes heard*). A node can't list what it hosts, so opening one
-  asks for the group and repository there.
+  (`Enter`, or a click in the web UI) shows the node's pages in the
+  [Browser](NomadNet-Browsing). To add a repository on it, press `n` with the
+  node picked (**+** beside it in the web UI): the address starts with the node's.
 - `D` (**×** in the web UI) removes a repository from the list (on the
   node, nothing changes), and `y` copies its URL.
 
@@ -89,6 +94,47 @@ deletes its copy too.
   dot) can't be copied. Two repositories whose names differ only in capitals
   can't both be copied, as they would share a folder on some systems.
 - Backups don't include `repos/`: copy again from the node after a restore.
+
+### Reading the copy without the node
+
+`Enter` on a branch or tag in the Branches and tags pane (a click in the web UI)
+looks inside the copy: the files at the top, then folders (`Enter` opens one,
+or a file to read its text), `Esc` or **Back** one step up, and `L` (**Log**)
+the newest 200 commits. Nothing is asked of the node, so it works with no
+connection. If the node doesn't answer when a repository is opened, its
+branches and tags are the copy's, and the pane says so.
+
+- A file is shown as text up to 256 KB, with control characters taken out; a
+  file that isn't text (or isn't valid UTF-8) says so and shows nothing.
+  Symbolic links show as links; the folder of a submodule isn't in the copy.
+- Only the copy's own files are read, and a path that tries to leave the
+  repository is refused. The web UI names a repository, a branch or tag and a
+  path inside it, and no folder on this computer.
+- `rngit log DIR REF`, `rngit tree DIR REF [PATH]` and `rngit show DIR REF PATH`
+  of the `rngit` command do the same on a copy's folder.
+- The copy is as old as its last update (`m`): it shows what the node had then.
+  Releases and work documents aren't in a copy and need the node.
+
+### Sending a copy to another repository
+
+`u` on an open repository that has a copy (**Send to…** in the web UI) sends
+the copy to another repository, on this node or another: every branch and
+tag in it, with their history. It asks for the repository
+(`rns://<node>/<group>/<repo>`), and the repository is made there if the node
+hasn't got it (which needs the node's `c` permission). Then it asks what to do
+with a branch the other repository has that differs from the copy:
+
+- **add** (the default) sends what is new and leaves such branches as they
+  are, and says which they were;
+- **overwrite** replaces them with the copy's;
+- **same** overwrites them too, and also deletes the branches and tags the
+  copy doesn't have, so the other repository ends up the same as the copy.
+
+It needs the other node's write permission for your identity. Only what the
+other repository lacks is sent, and a second send of an unchanged copy sends
+nothing. Nothing is changed on the repository the copy is of, and a copy
+can't be sent to its own repository. The copy being updated is not sent at
+the same time. The web UI names the two repositories and no folder.
 
 ## Writing
 
