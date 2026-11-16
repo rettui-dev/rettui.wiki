@@ -56,12 +56,27 @@ repository.
   **Mark read** marks it read without opening rettui. A conversation's
   notification shows its last few messages, one under another, until it's
   read or swiped aside.
+- A person's messages are a conversation to Android (11 and later): their
+  picture (the same face as in rettui) is by the messages, and Android
+  lists them with your other conversations, with settings of their own.
+  After a reply, the notification shows what was sent for a moment, then
+  goes. Rooms (channels) and games have notification settings of their own
+  too, apart from Messages, so one can be turned off or made quiet without
+  the others (Android's settings for rettui, *Notifications*).
+- A challenge to a game has **Accept** and **Decline** in its notification
+  while it waits for an answer, and answers it as the Games tab does.
+- With two or more notifications waiting, Android shows them as one stack
+  ("3 notifications") that opens to each of them.
+- On Android 11 and later, a conversation's notification can float as a
+  **bubble** (the button in the notification, or Android's settings for
+  rettui, *Bubbles*): the conversation opens over other apps, and stays
+  there while you read it.
 - Attaching a file offers the camera beside the files. A photo taken
   goes into the message, and isn't kept in the phone's gallery.
 - With rettui's notifications turned off, the app says so once, with
   **Turn them on**. Messages still arrive; they show when you open it.
-- Recording voice messages and sharing your location ask for the
-  microphone or location the first time.
+- Recording voice messages, sharing your location and scanning a QR code
+  with the camera ask for the microphone, location or camera the first time.
 - Downloads (exports, backups, files from messages and NomadNet pages) go in
   Downloads. **Where files are saved** (Status, under Backup) changes that:
   pick a folder once with Android's own folder picker, or turn on **Ask each
@@ -79,7 +94,11 @@ repository.
   `rrc://`) opens. Anything else asks which conversation it's for, and goes
   in that conversation's message box, not sent yet (up to 40 MB of files at
   once). Reticulum links tapped in other apps
-  (`lxma://`, `lxmf://`, `nomadnetwork://`, `rrc://`) open in rettui too.
+  (`lxma://`, `lxmf://`, `nomadnetwork://`, `rrc://`) open in rettui too,
+  after it asks whether to load the page, start the conversation or join the
+  room. A shared file is copied only up to that 40 MB; a bigger one is
+  refused and the partial copy removed. A shared address that points at
+  rettui's own files is refused.
 - The web UI uses port 8740 on the phone. If another app has that port,
   rettui takes a free one, and keeps it from then on.
 
@@ -113,6 +132,13 @@ can then:
   firewall lets in UDP ports 29716 (discovery) and 42671 (data), or the ones
   set as *Discovery port* and *Data port*. A blocked port shows as nothing
   coming through the phone's Default Interface in Status.
+- **On a network you share with strangers, give AutoInterface a *Group ID*
+  of your own.** Everyone on the same Wi-Fi with the same group ID becomes a
+  peer, and the default is the same for everyone. Someone there can then
+  send the phone traffic and take up its peer slots (a limited number per
+  network), which keeps your own devices out. Set the same *Group ID* on each
+  of your devices (Reticulum, the interface's options) and only they find
+  each other.
 - **The page rests in the background.** Out of sight, the web UI fetches
   nothing; it catches up when you open the app again. Notifications come
   from the service meanwhile, which hears only about notifications, not
@@ -156,6 +182,18 @@ shown when rettui stops. On it:
   sealed one asks for its passphrase). rettui
   stops, the backup takes the place of what's here (moved aside into a
   `before-restore-<time>` folder, not deleted), and rettui starts again.
+- **Settings:** a copy of the settings on their own (no messages or
+  identity), or **the settings file rettui couldn't read**, and **Use
+  settings from a file**. If the settings file is damaged when rettui
+  starts, it sets the file aside as `settings-unreadable-<time>.json` in its
+  folder, keeps the settings it can read (a file cut short keeps what came
+  before the cut; a setting of the wrong kind is left at its default) and
+  says so in the log. Save the set-aside file here to mend it on a computer
+  and bring it back with **Use settings from a file**, which refuses a file
+  rettui can't read and changes nothing. Settings that decide which
+  programs run aren't taken from a file or a backup in the app. A saved
+  settings file can hold an MQTT password and your location: keep it
+  private.
 
 - **Backups on a schedule:** choose a folder, then **Every day** or
   **Every week**. The first time, it asks for a passphrase to seal them

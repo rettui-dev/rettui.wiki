@@ -45,7 +45,11 @@ network.
     again every so many seconds if it says so, while the page is on screen.
     A link to `p:id` reloads the partials with that `pid=id` among their
     variables. What you typed in the page's fields stays when a partial
-    loads. Partials inside partials aren't loaded.
+    loads. Partials inside partials aren't loaded. A partial loads only from
+    the page's own node, and never a file. The setting **Partials from other
+    nodes** (off by default) lets a page's partials come from other nodes too:
+    they are never identified to you, never come from your own node, and the
+    node asked learns that you opened the page.
   - **Text fields of several rows:** `` `<40x5|notes`> `` (40 wide, 5 rows).
     In the TUI the field is edited on one line, with ↵ for each new line; the
     web UI gives it a text box of that size.
@@ -100,7 +104,9 @@ network.
   - Limits, so a node can't fill the disk or memory: a page or image over 8 MB is
     refused, an entry over 4 MB isn't cached, and past 128 MB the oldest entries
     go. A page loads at most 24 images and 16 partials, and a partial reloads no
-    more often than every 5 seconds.
+    more often than every 5 seconds (the setting **Shortest partial reload**
+    changes that, down to 1 second; a partial still reloads at most once a
+    day).
 - **Images:**
   - Page images and image attachments are drawn with
     [ratatui-image](https://crates.io/crates/ratatui-image) in the best

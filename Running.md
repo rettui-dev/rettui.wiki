@@ -9,7 +9,11 @@ usually hears no one. The first time rettui starts, in either UI, it opens a
 **Getting started** guide (`g` in the Status tab, or **Getting started** on
 the web UI's Status page, opens it again):
 
-- **Your name:** the display name others see in your announces.
+- **Your name:** the display name others see in your announces. Until you
+  choose one it is `rettui` and the first 10 characters of your LXMF
+  address (such as `rettui 3fa9c2e1b7`), so it differs from everyone
+  else's. An older install still called `rettui user` gets this name too
+  when it next starts; a name you chose stays.
 - **Identity** (terminal UI): use the identity file from Sideband,
   NomadNet, MeshChat or another rettui, to keep that address (see
   [Data and Storage](Data-and-Storage)). The web UI says where the file is
@@ -46,10 +50,11 @@ the web UI's Status page, opens it again):
   you tick them; one it already has (by address) shows as in your config
   already. Each operator sees your IP address, and anyone watching
   your connection can tell you use Reticulum. With discovery ticked too,
-  they're added as *Bootstrap only*: used until two of the entry points
-  discovery finds are up, then disconnected (so the public ones aren't
-  carrying you for good), and connected again as soon as none of those
-  is. Without discovery they stay connected.
+  rettui also connects to two of the entry points discovery finds, and
+  these ones stay connected either way. (With *Disconnect Bootstrap only
+  interfaces* on, in the settings, they're added as *Bootstrap only* instead:
+  used until two found are up, then disconnected, and connected again as soon
+  as none of those is.)
 - **Also find entry points near you over time:** turns on
   interface discovery, as Reticulum's manual recommends, and sets
   *Discovered entry points* to 2: rettui connects to two entry points
@@ -122,7 +127,9 @@ rettui update [--yes]  # check for a newer release, and install it (see Installi
 rettui backup [FILE] [--with-files] [--without-identity] [--passphrase | --key KEY | --no-passphrase]  # everything to one file, sealed if you like (see Data and Storage)
 rettui backup-key            # turn a passphrase into a key that seals backups without it
 rettui unseal FILE [OUT] [--identity ID]  # open a sealed backup without restoring it (see Sealed Backups)
-rettui restore FILE [--force]  # restore one, with rettui stopped (a sealed one asks its passphrase)
+rettui restore FILE [--force] [--keep-terminal-settings]  # restore one, with rettui stopped (a sealed one asks its passphrase)
+rettui settings export FILE [--unreadable]  # save a copy of the settings (or the file rettui set aside because it couldn't read it)
+rettui settings import FILE [--keep-terminal-settings]  # use the settings in a file, with rettui stopped (refused if it can't be read)
 rettui identity export FILE  # save a copy of the identity in use (never over another file)
 rettui identity import FILE --name NAME  # keep another identity from a file, to switch to
 rettui address [--link]      # print your LXMF address (--link: as an lxma:// link with your key)
