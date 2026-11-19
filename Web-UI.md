@@ -9,7 +9,9 @@ rettui web UI: http://127.0.0.1:8740/?token=…
 - **Logging in:** the link logs that browser in with a cookie, and stays valid
   across restarts. Keep it private. Anyone with the link can read and send your
   messages as you. The login page also takes the token (the part after
-  `token=`) pasted in.
+  `token=`) pasted in; it sends it in the body of a POST, so the token is not
+  put in the address, and its field is masked without being a password field,
+  so a browser doesn't offer to save the token.
 - **Signing the others out:** if the link got around, or a phone with it
   was lost, **Sign out the others** (Status, *Browsers*) makes a new token.
   Every other browser, and scripts using the old token, must log in again
@@ -37,8 +39,13 @@ rettui web UI: http://127.0.0.1:8740/?token=…
   ```
 
 - **Address:** it listens on 127.0.0.1 by default. Pass an address such as
-  `--web 0.0.0.0:8740` to reach it from other devices, and prefer a VPN or SSH
-  tunnel over exposing it. It uses plain HTTP unless started with `--https`.
+  `--web 0.0.0.0:8740 --https` to reach it from other devices, and prefer a
+  VPN or SSH tunnel over exposing it. It uses plain HTTP unless started with
+  `--https`. Over plain HTTP on an address other than 127.0.0.1, the link and
+  the login cross the network unencrypted, and anyone on it can read them. So
+  rettui **refuses to start** there unless you give `--https` (below), or
+  `--insecure-http` to accept that. With `--insecure-http` it starts and
+  prints a line saying the link and login are not encrypted. On 127.0.0.1 neither is needed.
 - **HTTPS:** browsers keep some things for secure pages: notifications,
   background notifications, installing the app, and the camera and
   microphone. A phone on the same network reaching rettui at
