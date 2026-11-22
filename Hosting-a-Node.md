@@ -282,7 +282,7 @@ so you can edit the config and settings afterwards, and every later run
 needs no flags. Every run also says, as notes rather than changes, which
 interface is the entry point, and what it left as it was: a TCP server on
 that port that's turned off (`enabled = No`) stays off, and `--listen-ip`
-doesn't move a server that's there. The flags are kept the same way (all but `--stats-listen` and `--stats-token-file`, which are for one run).
+doesn't move a server that's there. The flags are kept the same way (all but the `--stats-…` and `--manage-…` ones, which are for one run).
 Each can also be given as an environment variable, for a systemd unit
 (`Environment=` or `EnvironmentFile=`), a Docker Compose file or a shell, so
 a node can be set up with no command line. A flag given on the command line
@@ -306,6 +306,12 @@ way as its flag.
 | `--stats-listen ADDRESS` | none (`STATS_LISTEN` in Docker) | Serves a read-only stats page on this address, such as `127.0.0.1:8741` (see below). Off unless given, and not saved: give it on every run. |
 | `--stats-token-file PATH` | `RETTUI_STATS_TOKEN` is the secret itself (`STATS_TOKEN_FILE` is the file, in Docker) | A secret that lets a request for the stats also list every peer heard (see below). Needs `--stats-listen`. Off unless given, and not saved. |
 | `--stats-logs` | none | Lets a request with the stats token also read the end of the log at `/logs` (see below). Needs `--stats-listen`. Off unless given, and not saved: without it `/logs` is a 404, token or not. |
+| `--manage-listen ADDRESS` | none (`MANAGE_LISTEN` in Docker) | Lets a website you run change a few settings and a few keys of the Reticulum config (on probation), and restart Reticulum, with signed requests to this address (see [Remote management](#remote-management)). Needs `--manage-secret-file`. Off unless given, and not saved. |
+| `--manage-secret-file PATH` | none (`MANAGE_SECRET_FILE` in Docker) | The file with the secret those requests are signed with, readable by you only. Needs `--manage-listen`. There is no variable for the secret itself. |
+| `--manage-allow ADDRESS` | none (`MANAGE_ALLOW` in Docker, separated by commas) | Takes management connections only from this address or network (such as `10.200.0.1` or `10.200.0.0/24`): the website's. Give it once for each. Needs `--manage-listen`. Not saved. |
+| `--manage-allow-enable` | none (`MANAGE_ALLOW_ENABLE=yes` in Docker) | Lets a Reticulum config change from the website turn interfaces and Transport **on**, which opens the node to others (see [Reticulum config changes on probation](#reticulum-config-changes-on-probation)). Without it, only turning them off and the other keys are allowed. Needs `--manage-listen`. Off unless given, and not saved. |
+| `--manage-reticulum-changes N` | none (`MANAGE_RETICULUM_CHANGES` in Docker) | At most this many Reticulum config changes from the website are made in `--manage-reticulum-hours` hours (1 to 100, default 4). Only the node's owner sets it: the website can't raise it. Needs `--manage-listen`. Not saved. |
+| `--manage-reticulum-hours H` | none (`MANAGE_RETICULUM_HOURS` in Docker) | The hours that count for `--manage-reticulum-changes` (1 to 168, default 1). Needs `--manage-listen`. Not saved. |
 
 Things to know:
 
@@ -313,6 +319,13 @@ Things to know:
   and display name are public, and the propagation node announces the
   display name too, unless `--name` gives it one of its own. The first run
   says so.
+- **One rettui for each data directory:** a node, `rettui` and `rettui --web`
+  can't run at the same time on one data directory (nor can a command that
+  writes there, such as `restore` or `send`): the second says that
+  another rettui is using it, and stops (the data directory holds a
+  `rettui.lock` file for this). Give the second its own with `--data-dir`.
+  A node restarted by a service manager waits for nothing: the lock is
+  freed when the first one ends, however it ends.
 - **Which Reticulum config:** without `--rns-config`, and with no
   `rns_config` in `settings.json`, the node uses a config of its own in
   `reticulum/` in the data directory (made the first time), so setting it up
@@ -328,6 +341,9 @@ Things to know:
 - **What it serves:** the config and settings can't be changed from the
   network: the node has no login and no web UI, reads no input, and never
   adds or turns on a pipe interface or anything else that runs a program.
+  The one exception is [remote management](#remote-management), off unless
+  you turn it on, which can change a few settings and turn services off,
+  never on.
   But the services already on in the settings are served to everyone who
   connects: a NomadNet node (and its page scripts, if
   `node_executable_pages` is on), an RRC hub, rngit repositories, and files
@@ -663,6 +679,451 @@ Security notes:
 - A node with a token sends `Vary: Authorization, X-Stats-Token` on both
   answers, public and listed.
 
+### Remote management
+
+With `--manage-listen ADDRESS` and `--manage-secret-file PATH`, a website you
+run (the rettui website's *Manage* page) can look after the node: see its
+state, change a few settings, change a few keys of the Reticulum config on
+probation, restart Reticulum, roll a settings change back, and read what was
+done. It is off unless you give both flags, and they are
+not saved: give them on every run. The node itself has no page for it, and
+the terminal and web UIs have no part in it.
+
+**Setting it up:**
+
+1. Make a secret for this node only (each node needs its own), readable by
+   the node's user only:
+
+       head -c 48 /dev/urandom | base64 | tr -d '/+=\n' > /etc/rettui-manage-secret
+       chmod 600 /etc/rettui-manage-secret
+
+   A secret is 32 to 256 printable ASCII characters, with no spaces, quotes
+   (`"` and `'`) or backslash; the file's contents are trimmed. One that
+   isn't stops the node at start, with the reason, which never repeats the
+   secret. On Linux and macOS a file that its group or other users can read
+   or write stops the node too ("can be read or changed by other users"), as
+   anyone who reads it can manage the node and anyone who writes it can
+   choose the secret: `chmod 600` it. The file is checked once it is open, so
+   it can't be swapped for another between the check and the read.
+   There is no environment variable for it: programs the node starts (a pipe
+   interface) inherit the environment. It must not be the stats token: a node
+   given the same text for both stops at start, as whoever has the stats
+   token could otherwise manage the node.
+2. Start the node with a private address the website can reach, and the
+   website's address:
+
+       rettui --data-dir /var/lib/rettui-node node --manage-listen 10.200.0.2:8750 --manage-secret-file /etc/rettui-manage-secret --manage-allow 10.200.0.1
+
+   It prints `Remote management at http://10.200.0.2:8750/manage/v1/ (signed
+   requests only, from 10.200.0.1/32 only)` when it's up.
+3. Give the same secret, and the address as `manage_url`, to the website
+   (see its README), and restart it.
+
+**Which addresses:** a loopback address, a private one (`10.x`, `172.16.x` to
+`172.31.x`, `192.168.x`, `100.64.x` to `100.127.x`, `fc00::/7`) or a link-local
+IPv6 one (`fe80::/10`). `0.0.0.0` and `::` (every address, as Docker needs)
+are allowed, with a warning. Any other address is refused at start
+("refuses a public address"): put the node behind a private network
+(WireGuard) instead. An address that can't be used stops the node
+at start, as a stats address does.
+
+**Only the website may reach the port: this is required, not a
+suggestion.** Give `--manage-allow` with the website's address (or its
+network), firewall the port to the website, or both. Anyone else who can
+reach it can't change anything, but can take the listener's connection
+places (at most 4 from one address, 32 in all) and keep the website out for
+as long as they keep connecting. With `--manage-allow`, a connection from
+any other address is closed before it takes a place or anything is read
+from it (and logged once a minute at most). Without it, every address may
+connect, as before, and the node warns at start ("no --manage-allow
+given"). It checks the address the connection comes from, so
+behind Docker's published port, a NAT or a proxy, give the address the node
+sees (the proxy's, or the Docker network's gateway) and firewall the rest.
+A reverse proxy in front of it is only safe if it lets only the website
+through (an IP allow-list, or client certificates) and passes each request's
+path and query on exactly as sent, since they are signed: a proxy open to
+anyone gives everyone a way in to those places, and one that rewrites the
+path makes every request fail its signature.
+
+**What it can do:**
+
+- Read the node's version, the network's state (starting, running or
+  failed, its interfaces, and whether it uses another program's shared
+  instance) and the managed settings, with their labels and help.
+- Read the Reticulum config, redacted (`reticulum` in the state): its
+  sections and keys, sorted, with a revision (32 hex characters) that
+  changes when what is shown changes. Only these keys show a value: `type`,
+  `enabled`, `interface_enabled`, `mode`, `interface_mode`, `announce_cap`,
+  `bitrate`, `ingress_control`, `enable_transport`, `share_instance`,
+  `listen_ip`, `listen_port`, `target_host`, `target_port`, `reachable_on`
+  and `discoverable`. Even then a value is shown only if it looks like that
+  key's values: an IP address for `listen_ip`, a host name or IP address for
+  `target_host` and `reachable_on`, a port (1 to 65535) for the ports, yes, no, true, false,
+  on or off for the switches, a plain word (letters, digits and `_`) for
+  `type` and the modes, and a number for `announce_cap` and `bitrate`.
+  Anything else (`target_host = user:secret@host`, a path or command in
+  `reachable_on`, a value with an unclosed quote) shows as set only. Every other key (passphrases, network names, IFAC
+  keys, passwords, tokens, device paths, commands) shows only whether it is
+  set, and its value never leaves the node. An interface with a
+  `command` or `location_cmd`, a `type` that contains "pipe" (any case, or
+  over several lines), a `reachable_on` or `discovery_reachable_on` that
+  isn't a host name or IP address (Python Reticulum runs such a value as a
+  program), or no readable `type`, shows only its `type` and
+  `enabled`, not even the names of its other keys, however long its section
+  is. The config is read as untrusted text:
+  at most 1 MiB, 128 sections, 64 keys a section, about 24 KiB of view and
+  values of 256 bytes are shown (`truncated` says if something was left out,
+  or a line was over 2048 bytes, or a multi-line value never ended), and control
+  characters are written out as `\u{..}`. If the file can't be read, the
+  state has `"reticulum": null`. `editable` lists the sections a change can
+  go to, and `reticulum_enable_allowed` says whether a change may turn
+  things on (see [Reticulum config changes on
+  probation](#reticulum-config-changes-on-probation)).
+- Change these settings: display name, announce interval, the propagation
+  node's name, stamp cost, storage, transfer limit, auto-peering, peer depth
+  and limit, and static peers, the NomadNet node's name and announce
+  interval, the RRC hub's name, greeting and announce interval, the rngit
+  host's name, and the log level. They are checked as the settings editors
+  check them (no names or greeting with control characters, such as tabs
+  or escapes, invisible characters, or characters that change the text's
+  direction, and none that shows nothing; a line break in the greeting is
+  kept as `\n`), saved
+  in `settings.json`, and apply at once. Some values only the terminal (or
+  `settings.json`) can set, as they could leak more or lose data: the log
+  level `trace` (remotely, `debug` at most), 0 propagation peers, less than
+  32 MB of propagation storage, and a cut to less than half the storage
+  the most it was in the last 24 hours (500 MB can go to 250 MB remotely,
+  but not on to 125 MB, and a few small cuts in a row can't add up to a
+  big one; the sizes are kept in `manage/storage-history.json`, so a
+  restart doesn't forget them; make a bigger cut in the
+  terminal, and note that rolling back a big raise is such a cut). These
+  are refused with `not_allowed`.
+- Turn the propagation node, the NomadNet node, the RRC hub, the rngit host
+  and its pages **off**. Only the terminal (or `settings.json`) turns them
+  on: a service turned on from afar could expose data.
+- Restart Reticulum, at most once every 5 minutes. The node says when it is
+  back: `up` when the network runs and every interface that was online
+  before is again, or `unhealthy` (with the interfaces that aren't) after 90
+  seconds. With another program's shared instance, a restart only
+  reconnects to it.
+- Roll a settings change back, by putting the values it changed back, as
+  long as nothing changed them since. A rollback goes through the same
+  checks, so rolling back "turn the hub off" is refused: turn it on in the
+  terminal.
+- Change a few keys of the Reticulum config: Transport node on or off, and
+  an interface's `enabled`, mode, announce cap, bitrate and ingress control.
+  Turning Transport or an interface **on** opens the node to others, so it
+  needs `--manage-allow-enable` on the node. Each change is tested first and put back by the node itself unless the
+  website confirms it (see [Reticulum config changes on
+  probation](#reticulum-config-changes-on-probation)).
+
+**What it can't do:** run programs or choose what runs, change any other key
+of the Reticulum config, add, rename or remove interfaces, change an
+interface that runs a program (a pipe, one with `location_cmd`, or one
+whose `reachable_on` isn't an address) or has no `type`, turn things on
+without `--manage-allow-enable`, change folders, paths, commands, the rngit access
+rule or anything the web UI may not change, read, export or delete identity
+keys, read messages, or reach the web UI. A request may change at most 32
+settings, with values of at most 4096 bytes, or 16 keys of the Reticulum
+config, with values of at most 32 bytes, in a body of at most 16 KiB.
+
+#### Reticulum config changes on probation
+
+A change to the Reticulum config from afar could cut the node off from the
+website that made it, so it is only kept once the website has seen the
+node come back with it:
+
+1. The website sends up to 16 changes with the config's revision (from the
+   state) and how long to test them for (`confirm_seconds`, 60 to 900; the
+   website's `manage_confirm_seconds`, 300 by default). Only these can
+   change: `enable_transport` in `[reticulum]` (yes or no), and in an
+   interface's own section `enabled` (yes or no; `interface_enabled` is
+   changed if that is the name the file uses), `mode` (full, gateway,
+   access_point, roaming or boundary; or `interface_mode`), `announce_cap`
+   (a percentage over 0 and at most 100, with at most two decimals),
+   `bitrate` (5 to 10000000000 bits a second) and `ingress_control` (yes or
+   no). Turning an interface or Transport **on** is refused (`not_allowed`)
+   unless the node runs with `--manage-allow-enable` (`MANAGE_ALLOW_ENABLE=yes`
+   in Docker); turning them off, and the other keys, need nothing. With the
+   flag, the answer's `notes` say what a change opens ("Hilltop TCP: This
+   opens 0.0.0.0:4242 to anyone who can reach it", "This interface announces
+   its address", "This node will relay traffic for others"), quoting only
+   values of the shape the redacted view shows; the node's log has a
+   `warning:` line for it, and its audit entry has the same `notes`.
+2. The node changes those lines in place and nothing else: comments, other
+   keys, secrets and the order of the file stay byte for byte as they were.
+   The changed line may lose odd spacing around `=` and quotes around the
+   old value; a switch keeps the file's style (`Yes`, `true`, `ON`...). A
+   key that isn't there yet is added to its section. Anything that could be
+   read two ways is refused (`ambiguous`), not guessed at: a section given
+   twice, or spelled another way (`[[Hilltop]]` and `[[hilltop]]`), a key
+   given twice, in another case, or under both of its names, a value over
+   several lines, a triple-quoted value that never ends, a file over 1 MiB,
+   a file with characters Python Reticulum reads as line breaks and
+   rsReticulum doesn't (vertical tab, form feed, U+001C to U+001E, U+0085,
+   U+2028, U+2029),
+   a file that isn't plain UTF-8 or mixes line endings, a line starting
+   with `[` that isn't a plain section header (`[[Shell # pipe]]`, `[[A]] x`,
+   `[[A]`, `[]`, `[x] = 1`), a config that is a symbolic link, and a change
+   that Reticulum's own parser would read as anything but the keys asked
+   for. A config Reticulum wouldn't load is refused (`invalid_value`, "Reticulum
+   couldn't load the config with this change (see the node's log)"): what
+   Reticulum said, which can quote the file, stays in the node's log, as it
+   does for every problem the node reports. It can't be done while
+   another program's shared instance is used (`shared_instance`), while
+   Reticulum isn't running (`busy`), within 5 minutes of a restart from
+   afar, more than 4 times an hour (or as many as `--manage-reticulum-changes`
+   in `--manage-reticulum-hours`), or for 15 minutes after a change was
+   rolled back by itself, including one put back at the start after the node
+   stopped (`rate_limited`, with `retry_after` in seconds). These counts are
+   kept in `manage/limits.json`, so stopping and starting the node doesn't
+   reset them. A file that can't be read is set aside as
+   `limits.json.unreadable-…`, and the next change waits 15 minutes.
+
+   A change also waits while the node is still making its announce stamp.
+   Reticulum 1.6.1 puts a small proof of work on every announce and path
+   response, and the node can't answer the test below until the stamp of its
+   own address exists. It takes seconds on a computer and a few minutes on a
+   small device, it is saved once made, and a Reticulum restart before it is
+   done starts it over, so a change made in the meantime would be put back
+   however good it was. Instead the node refuses it, saying "Not ready yet:
+   the node is still making its announce stamp" (HTTP 429, error `stamping`,
+   with `retry_after` of at most 60 seconds), changes nothing, and counts it
+   neither against the hourly limit nor against the website's changes a
+   minute; the audit log has the refusal. Whoever made the change tries again
+   (the website doesn't retry by itself) once the stamp is there. Details:
+   - The node makes sure the stamp is being made: if Reticulum isn't doing it
+     (a node that doesn't announce does it only when asked for a path), the
+     first refusal starts it, and it goes on to save the stamp even after the
+     node has stopped waiting. A job that ended without saving a stamp is
+     replaced once in a wait; if the second one ends without it as well, the
+     node says in its log that the stamp could not be saved (Reticulum's
+     storage folder needs to be writable) and starts no more until the next
+     wait.
+   - The wait is 30 minutes from the first refusal, however far apart the
+     tries are. If the stamp still isn't saved by the first try after that
+     (stamping is stuck), the node applies the change as it did before, and
+     says so in its log. A new wait starts after a Reticulum restart (which
+     starts the stamp over), once the stamp has been seen saved, and when
+     nobody tried for 30 minutes or more.
+   - A change that sets `destination_value` to 18 or less isn't waited for,
+     saved stamp or none: Reticulum makes a stamp that cheap (about 260,000
+     tries) in seconds after the restart. A remote change can't set it (the
+     `[stamps]` section is not among the keys the website may change): set it
+     in the node's own config, from the terminal, and changes aren't waited
+     for after that. A higher value is waited for as above, using the stamp
+     saved at the value Reticulum runs with now.
+   - Only a plain file at the stamp's place counts as a saved stamp. The node
+     opens it once, without following a link and without waiting on a pipe, so
+     a link or pipe put there is ignored, and no stamp is started while
+     something like that is in the way.
+   - A change that raises `destination_value` is not held for the stronger
+     stamp, since nothing makes it before the restart: it may be put back
+     until the node has made the new stamp (set the value from the terminal
+     first, and let it finish).
+   - Putting a change back never waits for the stamp, and neither do
+     settings and restarts.
+3. The old text is kept in the config history (Reticulum tab, `H`) and the
+   new one saved, with the change on probation in `manage/pending.json`
+   (readable by the node's user only; it holds checksums of the file before
+   and after, not its text). Reticulum restarts with it.
+4. Once Reticulum runs again with every interface that was online before
+   (but those the change turns off), and answers a test request on each of
+   them that takes connections (see [What the node checks before a change
+   can be kept](#what-the-node-checks-before-a-change-can-be-kept)), the
+   change is on probation until `confirm_seconds` later. The website checks
+   it can still reach the node and then confirms the change, as the website
+   user who made it: then it is kept. Settings can change meanwhile; another
+   Reticulum change or a restart waits (`pending`).
+5. If Reticulum isn't back and answering within 90 seconds, fails, or the change isn't
+   confirmed in time, the node puts the old text back by itself and restarts
+   Reticulum with it (this restart isn't held back by the 5-minute limit,
+   but a new change after it is). If the file was changed on this computer
+   meanwhile, it is left as it is and the audit log says so. If the old text
+   can't be written (a full disk, a folder it can't write to), the node
+   says so once in its log and tries again every half second, and at the
+   next start; only a change whose old text is nowhere to be found is given
+   up (`rollback_failed`, said loudly in the log).
+
+#### What the node checks before a change can be kept
+
+A port that takes connections doesn't mean Reticulum works on it, so the
+node tests Reticulum itself. Once Reticulum is back with the change, for
+each interface that has to be back and that takes connections (a
+`TCPServerInterface`, or a `BackboneInterface` that listens), the node
+connects to it as a Reticulum client would: on `127.0.0.1` (or `::1`) if it
+listens on all addresses, else on its `listen_ip`, with the interface's
+framing (HDLC, or KISS with `kiss_framing`) and its IFAC (`network_name`,
+`passphrase`), and a stamp if the config enforces them (up to a cost of 16;
+a stamp not found in time means no request that round, not a failure). It asks for a path
+to the node's own LXMF address. Reticulum answers that at once, on the
+interface the request came in on, with an announce of the address signed by
+the node's identity: the test passes when that announce arrives on the same
+connection after the request and its signature checks out. The announce must
+be a path response made at or after the second the request was sent, so an
+old announce played back doesn't count.
+
+What this does and doesn't prove: Reticulum's path response doesn't say
+which request it answers, and the mark that makes it a path response isn't
+covered by the announce's signature. So the test shows that the node's
+identity announced its address just now and that something on that address
+speaks Reticulum's framing (and IFAC). It doesn't show that Reticulum's own
+listener answered: a program that isn't Reticulum on the dialled address (a
+local process, or a wrong `listen_ip`) that gets a fresh announce of the
+node's address from another interface after the request and passes it on
+would pass too. Such a pass only moves the change to probation, where the
+website's own check and its confirm still decide. A listener given by a host name
+rather than an IP address isn't looked up: it only has to be online. A
+request goes again every 10 seconds, within the 90
+seconds Reticulum has to come back. If one interface doesn't answer in
+time, the change is rolled back, with "Reticulum on <name> did not answer a
+test request" as the reason.
+
+An interface that can't be dialled this way (a radio, a serial line, an
+AutoInterface, a client of another node, a listener bound to a `device` or
+given by a host name, one with `outgoing = no`, or one whose path request
+stamps cost more than 16)
+only has to be online, as before. Whether anything was received on it since
+the restart is noted, but doesn't decide anything. After a rollback, the
+old config is tested the same way, for the record only: the old text stays
+whatever the test says.
+
+`/manage/v1/state` lists the checks under `pending.checks` (32 at most):
+
+```json
+"checks": [
+  {"interface": "Hilltop TCP", "kind": "self_test", "result": "passed"},
+  {"interface": "LoRa", "kind": "online", "result": "traffic"}
+]
+```
+
+`kind` is `self_test` or `online`; `result` is `waiting`, `passed` or
+`failed` (a self-test, or an interface that never came online), or
+`traffic` or `no_traffic` (online, with or without anything received). The
+audit log's `confirm` and `auto_rollback` entries keep the same summary in
+their `notes` ("Checks: Hilltop TCP self_test passed", "Checks with the
+change: ...", "Checks after the rollback: ..."). A Backbone listener blocks
+an address that connects and leaves within its `fast_flapping_threshold`
+too often, so the test stays connected at least that long, and opens 3
+connections at most; a Backbone listener whose threshold is over 2 minutes
+is only checked to be online. A Backbone listener that refuses or closes
+every connection of the test at once, as one does that has blocked
+`127.0.0.1` as flapping (any program on this computer can cause that), is
+only checked to be online too: the check then reads `online` with a `note`
+of "loopback refused; checked online only" (also in the audit log's checks),
+and the interface still has to be online. Even so, several rolled-back changes in a row
+(each Reticulum restart and test counts) can make a Backbone listener block
+`127.0.0.1` for its `fast_flapping_block_time` (12 hours by default), which
+also blocks anything else on this computer that connects to it; restarting
+rettui clears it.
+
+**If the node stops during the test** (a crash, a reboot, `systemctl stop`),
+the change isn't kept: at the next start of rettui (as a node, or the
+terminal or web UI on the same data directory), before Reticulum starts, it
+puts the old text back if the file is still as the change left it, with or
+without the `--manage-…` flags, and says so in its output, on the Status
+tab and in the audit log. A file changed since is left alone. A website restart while a change is
+on probation means nobody confirms it, so the node rolls it back. What the
+start did is in `/state` as `reticulum_result` (`rolled_back`), once. If
+`manage/pending.json` can't be read (a damaged file), the node can't put
+anything back: it moves the file aside as `pending.json.unreadable-…`, says
+loudly that an unconfirmed change may still be in the Reticulum config (check
+it against its history), makes the next change wait 15 minutes, adds an
+`auto_rollback` entry (`failed`) to the audit log, and shows `reticulum_result`
+with the outcome `left` in `/state`.
+
+**Putting a config back by hand:** every version the node saved is in the
+config history (`reticulum-history/` in the data directory, readable by the
+node's user only (copies an older version left readable by others are made
+private when rettui starts), with `index.json` saying what each was: "Remote change
+<id> by <user>, on probation: ...", "Rolled back remote change <id>: ..."),
+and the file before the last save is `config.backup` beside the config. With
+the node stopped, copy the version you want over the config, or put it back
+from the Reticulum tab's history in the terminal UI.
+
+**How requests are checked:** each request is signed with the secret
+(HMAC-SHA256 over its time, a one-time nonce, the method, the path and query,
+the website's user and the body), and so is each answer, so neither can be
+forged; the secret itself never crosses the network. A request must be
+within 5 minutes of the node's clock (a node whose clock is off says so, but
+only to whoever has the secret), and each nonce works once: the node
+remembers it for as long as its request's time is accepted, so a request
+sent again is refused while the node runs. After a restart, a request signed
+before the node started is refused (`before_start`, said only to whoever has
+the secret), as its nonce may have been used before; so is one signed at or
+before the latest time the node accepted in an earlier run (kept in
+`manage/last-request` in the data directory), so a request dated ahead of
+the node's clock can't be sent again after a restart either. A missing or
+unreadable `last-request` is taken as none; a time in it far ahead (a clock
+that was wrong) holds requests back for 5 minutes at most. A request sent
+again within the run is refused unsigned, so its refusal can't stand in for
+the answer the first one got. What signing can't
+stop: someone on the path between the website and the node who holds a
+request back and delivers it later, once, within those 5 minutes. That is
+why the link must be private (a private network, or TLS). At most 10
+changes a minute are taken; a change the node turns away before anything
+changed (another change pending, a restart running, a rate limit) or a
+request it can't read doesn't count (up to 60 a minute), so another website
+user can't use up the limit with them. A confirm has a limit of its own, 6 a
+minute, and a refused one doesn't count either: it is given back. The
+confirm of the change on probation, from the user who made it, with its id,
+goes through these limits (it has a small one of its own, 30 a minute), so nobody can keep a change from
+being confirmed (which would roll it back). Confirms that match no change
+(another user's, a wrong id) are turned away before they reach the node once
+120 of them were refused in a minute. After 20 requests with a bad signature in a
+minute, requests without a valid signature are refused for a minute (and the
+refusals still count, so a flood keeps it going); requests the website signs
+are still answered. The lockout is logged and added to the audit log when it
+starts, then once every 10 minutes at most while a flood keeps it going, not
+for every 20 requests. The listener speaks HTTP/1.1 only (not HTTP/2, which
+would carry many requests on one connection), closes every connection after
+one answer, holds at most 32 at once, at most 4 from one address, closes one
+whose request hasn't arrived whole (headers and body) within 5 seconds of
+connecting, and closes any after 15 seconds, so a client that sends slowly
+or not at all can't hold it; a refused connection is logged once a minute at
+most. It has no TLS: keep it on a private network, or behind a proxy that
+adds TLS and lets only the website through (see above).
+
+**The audit log:** every change, restart, rollback and refusal, and each burst
+of bad signatures, is kept in `manage/audit.jsonl` in the data directory
+(readable by the node's user only): when, which website user, what changed
+from what to what, and how it ended. A Reticulum config change is
+`reticulum`, with the section of each key (`path`) and its old value only if
+the redacted view would show it (else `(hidden)`); its `confirm` and its
+`auto_rollback` (`rolled_back`, or `failed` with the reason) have the same id,
+and one that turned something on has `notes` saying what it opened. Bursts of bad signatures in a row share
+one entry for up to an hour, with a `count` of the bad signatures since its
+time: all of them, including those that come after the lockout is first
+reported (added when the next report is due, or within seconds of the
+lockout ending once the flood stops). An `/audit` answer stays under 48 KiB, with values of more than 200
+bytes cut (ending in `…`) and `more` set if entries were left for the next
+page; the log itself keeps them whole, for rollbacks. It keeps the last 2000 entries (fewer if they come to more than 2 MiB);
+when it is full, the oldest refusals go first, so the changes a rollback
+needs stay. The node's own log has a line for each too, with control
+characters in anything a request sent written out (`\u{1b}`), so it can't
+break the log's lines. The secret is never written to it, to the log, or to
+an answer.
+
+**Threat model:**
+
+| Who | What they could do | What limits it |
+|-----|--------------------|----------------|
+| Someone who can reach the port without the secret | Nothing but be refused; while they keep connecting, take the listener's connection places and keep the website out (4 per address, 32 in all, each for 5 seconds until its request is in) | `--manage-allow` with the website's address, or a firewall: required; a proxy in front lets only the website through |
+| Someone with this node's secret | Change the settings and the few Reticulum keys above and restart Reticulum on this node; with `--manage-allow-enable`, also turn on an interface that is off (a TCP server then opens its port) or Transport; no programs, keys or other Reticulum keys | Leave `--manage-allow-enable` off; change the secret; the audit log; the rate limits; a change that cuts the website off is rolled back |
+| Whoever controls the website | The same, on every node it manages | The short list above; a secret per node; remove the flags on a node to turn it off |
+| Someone who records the traffic | Read the settings as they pass (no TLS) | A private network or TLS proxy; the secret is never sent |
+| Someone on the path who can hold traffic back | Deliver a request the website sent, once, up to 5 minutes late (a replay is refused) | A private network or TLS proxy |
+
+**Lockout recovery:** the listener runs beside Reticulum, not over it, so a
+Reticulum restart that goes wrong doesn't cut it off. If the website can't
+manage the node (a lost secret, a port someone else keeps busy, a clock
+that's off), SSH in: correct the clock, firewall the port, write a new secret
+to the file and restart the node (and give the website the same one), or stop
+the node and change `settings.json` by hand, or put the Reticulum config
+back from its history (see above). To turn remote management off,
+start the node without the `--manage-…` flags (in Docker, without
+`MANAGE_LISTEN`).
+
 ## RRC hub
 
 An RRC hub is what people chat on in [RRC](RRC-Chat): rooms, their topics
@@ -676,7 +1137,7 @@ and the other RRC clients can join it as they join rrcd.
   then every `hub_announce_interval_mins` (360 by default; 0 announces only
   when it starts), or when you press `a`. Its name is `hub_name`, or your
   display name; `hub_greeting` is sent to everyone who connects (`\n`
-  starts a new line). Changing these applies to the hub as it runs: nobody
+  starts a new line; at most 4096 bytes). Changing these applies to the hub as it runs: nobody
   is disconnected.
 - **Its own identity:** the hub has an identity of its own, made the first
   time it starts (`rrc-hub-identity` in the data directory), so its address

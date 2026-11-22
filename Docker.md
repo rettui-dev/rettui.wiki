@@ -106,4 +106,42 @@ docker compose logs rettui   # the login link (http://127.0.0.1:8740/?token=…)
   To let the token also read the end of the log (`/logs`, with secrets redacted), set `STATS_LOGS=1`.
   It is off by default, needs `STATS_LISTEN` and a token, and should only go with a token you trust with
   the log. See [Hosting a Node](Hosting-a-Node#the-end-of-the-log-for-whoever-has-the-token).
+- **Remote management (only with `command: node`):** set `MANAGE_LISTEN`
+  (for example `0.0.0.0:8750`) and `MANAGE_SECRET_FILE` (the path of a file in
+  the container with the manage secret, such as a Docker secret at
+  `/run/secrets/manage_secret`) to let a website you run change a few
+  settings and a few keys of the Reticulum config (on probation), and
+  restart Reticulum, with signed requests. Each needs the
+  other, and the container refuses to start without `command: node` ("only
+  works with the node command"). The secret file must be readable by the
+  container's user only (`chmod 600` on the host, owned by `PUID`): one its
+  group or others can read or write stops the node. Without `MANAGE_ALLOW`
+  the node warns at start that any address can hold its connection places. There is no variable for the
+  secret itself.
+
+  Only the website may reach the port, and this is required, not optional:
+  publish it only to the network the website is on (for example
+  `"10.200.0.2:8750:8750"` under `ports:`), never to the internet, and set
+  `MANAGE_ALLOW` to the address the node sees the website's connections come
+  from, or several addresses and networks separated by commas (for example
+  `172.20.0.5` or `172.20.0.5,10.200.0.0/24`; it becomes `--manage-allow`
+  for each, and needs `MANAGE_LISTEN`). Connections from anywhere else are
+  closed before anything is read. Behind a published port, Docker may hand
+  the node its network's gateway address instead of the website's (check
+  the address in the node's "refused a connection" log line): then allow
+  that address and firewall the published port on the host. The node warns
+  that `0.0.0.0` is every address in the container. Only digits, letters
+  a to f, `.`, `:`, `/` and `,` are taken in `MANAGE_ALLOW`. See
+  [Hosting a Node](Hosting-a-Node#remote-management).
+
+  A Reticulum config change from the website may turn interfaces and
+  Transport off, but not on, unless `MANAGE_ALLOW_ENABLE` is `yes` (it becomes
+  `--manage-allow-enable`, and needs `MANAGE_LISTEN`): turning them on opens
+  the node to others. See [Reticulum config changes on
+  probation](Hosting-a-Node#reticulum-config-changes-on-probation).
+
+  `MANAGE_RETICULUM_CHANGES` (1 to 100, default 4) and `MANAGE_RETICULUM_HOURS`
+  (1 to 168, default 1) set how many Reticulum config changes the website may
+  make in that many hours (`--manage-reticulum-changes` and
+  `--manage-reticulum-hours`; both need `MANAGE_LISTEN`).
 - `docker compose down` stops rettui cleanly; it saves on SIGTERM.
